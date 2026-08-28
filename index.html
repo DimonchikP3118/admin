@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Копилка — Администратор</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Roboto, system-ui, sans-serif; }
+        body { background: #f0ebe5; min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; padding: 16px; }
+        .app-container { max-width: 500px; width: 100%; background: #fcf9f5; border-radius: 40px; box-shadow: 0 12px 30px rgba(0,0,0,0.1); padding: 20px 18px 30px; border: 1px solid rgba(255,215,150,0.3); margin: 0 auto; }
+        h1 { font-size: 24px; font-weight: 600; color: #4a3728; display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+        .admin-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .admin-header h2 { color: #4a3728; font-size: 22px; }
+        .admin-badge { background: #e8c8c0; color: #7a3e2e; padding: 4px 14px; border-radius: 40px; font-size: 13px; font-weight: 500; }
+        .admin-panel { background: #f8f2eb; border-radius: 30px; padding: 16px; border: 1px solid #e8dacf; }
+        .admin-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+        .admin-row label { font-weight: 500; color: #4f3b2a; font-size: 15px; min-width: 70px; }
+        .admin-row input { flex: 1; padding: 10px 16px; border-radius: 60px; border: 1px solid #dccfc3; font-size: 16px; background: white; min-width: 100px; }
+        .admin-row input:focus { outline: none; border-color: #b8a392; }
+        .admin-btn { background: #dacbc0; border: none; padding: 10px 20px; border-radius: 60px; font-weight: 600; color: #3b2c1e; cursor: pointer; transition: 0.1s; font-size: 15px; }
+        .admin-btn:active { transform: scale(0.96); }
+        .admin-btn.danger { background: #e8c8c0; color: #7a3e2e; }
+        .admin-btn.primary { background: #4a3728; color: white; }
+        .admin-btn.success { background: #28a745; color: white; }
+        .admin-btn.warning { background: #ffc107; color: #856404; }
+        .admin-history-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid #ede5db; font-size: 13px; gap: 6px; flex-wrap: wrap; background: white; margin-bottom: 4px; border-radius: 16px; }
+        .admin-history-item .del-btn { background: #e8c8c0; border: none; border-radius: 40px; padding: 2px 12px; font-weight: 600; color: #7a3e2e; cursor: pointer; font-size: 13px; }
+        .admin-history-item .del-btn:active { transform: scale(0.94); }
+        .admin-history-item .approve-btn { background: #28a745; border: none; border-radius: 40px; padding: 4px 14px; font-weight: 600; color: white; cursor: pointer; font-size: 13px; }
+        .admin-history-item .approve-btn:active { transform: scale(0.94); }
+        .admin-history-list { max-height: 300px; overflow-y: auto; margin-top: 6px; }
+        .admin-photo { width: 32px; height: 32px; object-fit: cover; border-radius: 20px; border: 1px solid #dacbc0; cursor: pointer; }
+        .empty-history { text-align: center; padding: 18px 10px; color: #a28d7a; font-style: italic; }
+        .pending-badge { background: #fff3cd; color: #856404; padding: 2px 14px; border-radius: 40px; font-size: 14px; font-weight: 600; }
+        .total-box { background: #f0e3d8; padding: 8px 18px; border-radius: 60px; font-weight: 600; font-size: 22px; color: #3b2c1e; display: flex; align-items: center; gap: 6px; }
+        .total-box small { font-weight: 400; font-size: 15px; color: #6b5845; }
+        .sync-status { font-size: 12px; color: #28a745; padding: 4px 12px; background: #d4edda; border-radius: 40px; display: inline-block; margin-top: 8px; text-align: center; width: 100%; }
+        .sync-status.offline { background: #f8d7da; color: #721c24; }
+        .photo-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); justify-content: center; align-items: center; z-index: 2000; padding: 20px; }
+        .photo-modal.show { display: flex; }
+        .photo-modal img { max-width: 100%; max-height: 90vh; border-radius: 20px; object-fit: contain; }
+        .photo-modal .close-photo { position: absolute; top: 20px; right: 30px; color: white; font-size: 40px; cursor: pointer; background: none; border: none; }
+        .footer-note { margin-top: 12px; font-size: 12px; color: #a28d7a; text-align: right; }
+        hr { border: 1px dashed #e6d8cc; margin: 12px 0; }
+        .withdraw-section { background: #fff3cd; border-radius: 20px; padding: 14px; margin-bottom: 12px; border: 1px solid #ffc107; }
+        .withdraw-section .admin-row { margin-bottom: 8px; }
+        @media (max-width: 420px) { .app-container { padding: 14px; } .admin-btn { padding: 8px 14px; font-size: 13px; } }
+    </style>
+</head>
+<body>
+<div class="app-container" id="app">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+        <h1>🐣 Копилка</h1>
+        <span class="admin-badge">👩‍💼 Админ</span>
+    </div>
+
+    <div style="text-align: center; margin-bottom: 12px;">
+        <span class="sync-status" id="syncStatus">🔄 Синхронизация...</span>
+    </div>
+
+    <div class="admin-panel">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <span style="font-weight: 600; color: #4f3b2a; font-size: 18px;">📊 Текущий баланс</span>
+            <span class="total-box">
+                💰 <span id="adminTotalDisplay">0</span>₽
+            </span>
+        </div>
+
+        <!-- Выдача денег -->
+        <div class="withdraw-section">
+            <div style="font-weight: 600; color: #856404; margin-bottom: 8px;">💸 Выдать деньги ребёнку</div>
+            <div class="admin-row">
+                <label>💰 Сумма</label>
+                <input type="number" id="withdrawAmount" placeholder="сумма" value="100" min="0">
+            </div>
+            <button class="admin-btn warning" id="withdrawBtn" style="width: 100%;">💸 Выдать деньги</button>
+            <div style="font-size: 12px; color: #856404; margin-top: 6px;">⚠️ Сумма вычтется из общего баланса</div>
+        </div>
+
+        <hr>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <span style="font-weight: 600; color: #4f3b2a;">⏳ Ожидают согласования</span>
+            <span class="pending-badge" id="pendingCount">0</span>
+        </div>
+        <div class="admin-history-list" id="pendingList">
+            <div class="empty-history">Нет ожидающих согласования</div>
+        </div>
+
+        <hr>
+
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-weight: 600; color: #4f3b2a;">📋 Все действия</span>
+            <button class="admin-btn danger" id="adminClearAll" style="padding: 4px 16px; font-size: 13px;">🗑️ Очистить всё</button>
+        </div>
+        <div class="admin-history-list" id="adminHistoryList">
+            <div class="empty-history">Нет записей</div>
+        </div>
+        <div style="margin-top: 8px; font-size: 13px; color: #7f6a58; display: flex; gap: 12px; flex-wrap: wrap;">
+            <span>📸 нажмите на фото для увеличения</span>
+            <span>✅ согласуйте задания с ⏳</span>
+            <span>❌ удаление вычитает сумму из баланса</span>
+        </div>
+    </div>
+</div>
+
+<div class="photo-modal" id="photoModal">
+    <button class="close-photo" id="closePhotoModal">×</button>
+    <img id="photoModalImg" src="" alt="Фото">
+</div>
+
+<script>
+    // ============================================================
+    // 🔥 КОНФИГУРАЦИЯ FIREBASE
+    // ============================================================
+    const firebaseConfig = {
+        apiKey: "AIzaSyAesDw3sJnKM_AZOK8SEYc5Le5DJUloOs8",
+        authDomain: "kopilka-4e037.firebaseapp.com",
+        databaseURL: "https://kopilka-4e037-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "kopilka-4e037",
+        storageBucket: "kopilka-4e037.firebasestorage.app",
+        messagingSenderId: "636929526942",
+        appId: "1:636929526942:web:53360602980f9bc3c57f8f",
+        measurementId: "G-L7DV5BQSFG"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const emojiMap = {
+        'Массаж': '💆',
+        'Пропылесосить': '🧹',
+        'Помыть посуду': '🍽️',
+        'Получить 5': '⭐',
+        'Прочитать книгу': '📖',
+        'Заправить кровать': '🛏️',
+        'Сделать домашку': '📚'
+    };
+
+    let allData = {};
+
+    const syncStatus = document.getElementById('syncStatus');
+    const adminTotalDisplay = document.getElementById('adminTotalDisplay');
+    const pendingList = document.getElementById('pendingList');
+    const adminHistoryList = document.getElementById('adminHistoryList');
+    const pendingCount = document.getElementById('pendingCount');
+    const withdrawAmount = document.getElementById('withdrawAmount');
+    const withdrawBtn = document.getElementById('withdrawBtn');
+    const adminClearAll = document.getElementById('adminClearAll');
+    const photoModal = document.getElementById('photoModal');
+    const photoModalImg = document.getElementById('photoModalImg');
+    const closePhotoModal = document.getElementById('closePhotoModal');
+
+    function getTotal(data) {
+        let total = 0;
+        for (let key in data) {
+            if (data[key].approved !== false) {
+                total += data[key].price || 0;
+            }
+        }
+        return total;
+    }
+
+    function getPending(data) {
+        const pending = [];
+        for (let key in data) {
+            if (data[key].needsApproval && data[key].approved === false) {
+                pending.push({id: key, ...data[key]});
+            }
+        }
+        return pending;
+    }
+
+    function renderPending(data) {
+        const pending = getPending(data);
+        if (pending.length === 0) {
+            pendingList.innerHTML = `<div class="empty-history">Нет ожидающих согласования</div>`;
+            pendingCount.textContent = '0';
+            return;
+        }
+        pendingCount.textContent = pending.length;
+        let html = '';
+        for (const item of pending) {
+            const emoji = emojiMap[item.action] || '📌';
+            const photoHtml = item.photo ? 
+                `<img src="${item.photo}" alt="фото" class="admin-photo" data-photo="${item.photo}">` : '📷';
+            let extraInfo = '';
+            if (item.action === 'Массаж' && item.extra) extraInfo = ` ${item.extra}мин`;
+            html += `
+                <div class="admin-history-item" data-id="${item.id}">
+                    <span style="display: flex; align-items: center; gap: 6px; flex: 1; min-width: 100px;">
+                        <span>${emoji}</span>
+                        <span>${item.action}${extraInfo}</span>
+                        <span style="font-weight: 600;">${item.price}₽</span>
+                    </span>
+                    <span style="display: flex; align-items: center; gap: 6px;">
+                        ${photoHtml}
+                        <button class="approve-btn" data-id="${item.id}">✅ Согласовать</button>
+                        <button class="del-btn" data-id="${item.id}">✕</button>
+                    </span>
+                </div>
+            `;
+        }
+        pendingList.innerHTML = html;
+    }
+
+    function renderAdminHistory(data) {
+        const items = [];
+        for (let key in data) {
+            items.push({id: key, ...data[key]});
+        }
+        if (items.length === 0) {
+            adminHistoryList.innerHTML = `<div class="empty-history">Нет записей</div>`;
+            return;
+        }
+        let html = '';
+        const reversed = items.reverse();
+        for (const item of reversed) {
+            const emoji = emojiMap[item.action] || '📌';
+            const status = item.approved === false ? '⏳' : '✅';
+            const photoHtml = item.photo ? 
+                `<img src="${item.photo}" alt="фото" class="admin-photo" data-photo="${item.photo}">` : '📷';
+            let extraInfo = '';
+            if (item.action === 'Массаж' && item.extra) extraInfo = ` ${item.extra}мин`;
+            html += `
+                <div class="admin-history-item" data-id="${item.id}">
+                    <span style="display: flex; align-items: center; gap: 6px; flex: 1; min-width: 100px;">
+                        <span>${emoji}</span>
+                        <span>${item.action}${extraInfo}</span>
+                        <span style="font-weight: 600;">${item.price}₽</span>
+                        <span style="font-size: 12px;">${status}</span>
+                    </span>
+                    <span style="display: flex; align-items: center; gap: 6px;">
+                        ${photoHtml}
+                        ${item.approved === false ? `<button class="approve-btn" data-id="${item.id}">✅</button>` : ''}
+                        <button class="del-btn" data-id="${item.id}">✕</button>
+                    </span>
+                </div>
+            `;
+        }
+        adminHistoryList.innerHTML = html;
+    }
+
+    function updateUI(data) {
+        allData = data;
+        const total = getTotal(data);
+        adminTotalDisplay.textContent = total;
+        renderPending(data);
+        renderAdminHistory(data);
+        syncStatus.textContent = '✅ Синхронизировано';
+        syncStatus.className = 'sync-status';
+    }
+
+    function loadData() {
+        syncStatus.textContent = '🔄 Загрузка...';
+        syncStatus.className = 'sync-status';
+        db.ref('history').on('value', (snapshot) => {
+            const data = snapshot.val() || {};
+            updateUI(data);
+        }, (error) => {
+            syncStatus.textContent = '❌ Ошибка соединения';
+            syncStatus.className = 'sync-status offline';
+            console.error(error);
+        });
+    }
+
+    // --- Действия админа ---
+
+    function approveItem(id) {
+        db.ref('history/' + id).once('value', (snapshot) => {
+            const item = snapshot.val();
+            if (!item) { alert('Запись не найдена'); return; }
+            if (item.approved === true) { alert('Уже согласовано'); return; }
+            if (!confirm(`Согласовать "${item.action}" на ${item.price}₽?`)) return;
+            db.ref('history/' + id + '/approved').set(true);
+            alert(`✅ "${item.action}" согласован! ${item.price}₽ зачислено.`);
+        });
+    }
+
+    function deleteHistoryItem(id) {
+        db.ref('history/' + id).once('value', (snapshot) => {
+            const item = snapshot.val();
+            if (!item) return;
+            let message = 'Удалить эту запись?';
+            if (item.approved !== false && item.price > 0) {
+                message = `Удалить "${item.action}" (${item.price}₽)?\n\n⚠️ Сумма ${item.price}₽ будет вычтена из баланса!`;
+            }
+            if (!confirm(message)) return;
+            db.ref('history/' + id).remove();
+            if (item.approved !== false && item.price > 0) {
+                alert(`✅ "${item.action}" удалён. ${item.price}₽ вычтено из баланса.`);
+            }
+        });
+    }
+
+    function withdrawMoney(amount) {
+        if (isNaN(amount) || amount <= 0) { alert('Введите положительную сумму'); return; }
+        const currentTotal = getTotal(allData);
+        if (amount > currentTotal) {
+            if (!confirm(`⚠️ Вы выдаёте ${amount}₽, а на балансе ${currentTotal}₽. Баланс станет отрицательным. Продолжить?`)) return;
+        }
+        const newRef = db.ref('history').push();
+        newRef.set({
+            action: '💸 Выдача денег',
+            price: -amount,
+            photo: null,
+            timestamp: Date.now(),
+            needsApproval: false,
+            approved: true,
+            extra: null,
+            deviceId: 'admin'
+        });
+        alert(`✅ ${amount}₽ выдано! Сумма вычтена из баланса.`);
+        withdrawAmount.value = '100';
+    }
+
+    function clearAllHistory() {
+        if (!confirm('Удалить ВСЕ записи? Это действие необратимо.')) return;
+        db.ref('history').remove();
+    }
+
+    // --- Обработчики с делегированием ---
+    pendingList.addEventListener('click', function(e) {
+        const target = e.target;
+        if (target.classList.contains('approve-btn')) {
+            const id = target.dataset.id;
+            approveItem(id);
+            e.preventDefault();
+        }
+        if (target.classList.contains('del-btn')) {
+            const id = target.dataset.id;
+            deleteHistoryItem(id);
+            e.preventDefault();
+        }
+        if (target.classList.contains('admin-photo') && target.dataset.photo) {
+            openPhotoModal(target.dataset.photo);
+            e.preventDefault();
+        }
+    });
+
+    adminHistoryList.addEventListener('click', function(e) {
+        const target = e.target;
+        if (target.classList.contains('approve-btn')) {
+            const id = target.dataset.id;
+            approveItem(id);
+            e.preventDefault();
+        }
+        if (target.classList.contains('del-btn')) {
+            const id = target.dataset.id;
+            deleteHistoryItem(id);
+            e.preventDefault();
+        }
+        if (target.classList.contains('admin-photo') && target.dataset.photo) {
+            openPhotoModal(target.dataset.photo);
+            e.preventDefault();
+        }
+    });
+
+    // --- Кнопка выдачи денег ---
+    withdrawBtn.addEventListener('click', () => {
+        const val = parseInt(withdrawAmount.value, 10);
+        withdrawMoney(val);
+    });
+
+    withdrawAmount.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            const val = parseInt(withdrawAmount.value, 10);
+            withdrawMoney(val);
+        }
+    });
+
+    // --- Очистить всё ---
+    adminClearAll.addEventListener('click', clearAllHistory);
+
+    // --- Фото модалка ---
+    function openPhotoModal(src) {
+        photoModalImg.src = src;
+        photoModal.classList.add('show');
+    }
+    closePhotoModal.addEventListener('click', () => photoModal.classList.remove('show'));
+    photoModal.addEventListener('click', (e) => { if (e.target === photoModal) photoModal.classList.remove('show'); });
+
+    // --- Инициализация ---
+    loadData();
+    console.log('👩‍💼 Приложение для администратора загружено!');
+</script>
+</body>
+</html>
